@@ -1,0 +1,46 @@
+# EARS — base config for the MVP (document stream -> unconditional consolidation -> CR/RR).
+# Values here are defaults; override with a second yaml or edit directly.
+
+model:
+  # Quick smoke test: "Qwen/Qwen2.5-1.5B-Instruct"; real runs: "Qwen/Qwen2.5-7B-Instruct".
+  name_or_path: "Qwen/Qwen2.5-7B-Instruct"
+  # A100 -> bf16. V100 -> fp16 (no native bf16 on Volta).
+  dtype: "bf16"
+  # Optional: "flash_attention_2" if available; otherwise leave null (uses eager).
+  attn_implementation: null
+
+data:
+  # Number of synthetic documents in the stream (built-in corpus has ~12).
+  num_documents: 10
+  # How many "prospective queries" the model generates per document (Cortex rehearsal).
+  num_prospective_queries: 8
+
+consolidation:
+  # "lora" = Synaptic-style low-rank FFN update (MVP).
+  # "structural" = Cortex-Structural new-channel FFN expansion (swap in zjunlp/cortex later).
+  method: "lora"
+  lora_r: 32
+  lora_alpha: 32
+  lora_dropout: 0.05
+  # FFN modules only — do NOT target attention. Qwen2 / Llama3 both use these names.
+  ffn_target_modules: ["gate_proj", "up_proj", "down_proj"]
+  epochs: 3
+  lr: 2.0e-4
+  batch_size: 2
+  grad_accum: 4
+  # Cortex context-to-memory distillation loss = KL (output) + optional MSE (hidden states).
+  use_mse: false
+  mse_weight: 0.1
+  kl_temperature: 2.0
+  # Query replay: keep prior docs' queries and regenerate targets to reduce forgetting.
+  replay: false
+  replay_buffer_size: 64
+
+eval:
+  # A few common-sense QAs used as the "non-target capability" probe for RR.
+  general_probe: true
+  max_new_tokens: 64
+  do_sample: false
+
+seed: 0
+output_dir: "outputs"
